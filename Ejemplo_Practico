@@ -1,0 +1,160 @@
+# -*- coding: utf-8 -*-
+"""
+Muestreo Aleatorio con Reemplazo - Versión Mejorada
+====================================================
+Simula la extracción de una muestra con reemplazo de tamaño n=5
+desde una población de 10 calificaciones. Verifica la insesgadez
+del estimador de la media y compara la distribución empírica
+con la predicción teórica (TCL).
+
+Autor: Adaptado para trabajo académico
+Fecha: 2026
+"""
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.stats import norm
+
+# -------------------------------
+# 1. CONFIGURACIÓN INICIAL
+# -------------------------------
+np.random.seed(123)          # Para que los resultados sean reproducibles
+plt.style.use('ggplot')      # Estilo de gráficos más profesional
+
+# -------------------------------
+# 2. POBLACIÓN
+# -------------------------------
+poblacion = np.array([62, 68, 70, 75, 78, 80, 85, 88, 92, 95])
+N = len(poblacion)
+media_pob = np.mean(poblacion)
+var_pob = np.var(poblacion, ddof=0)   # varianza poblacional (división por N)
+n_muestra = 5
+
+print("=" * 60)
+print("POBLACIÓN")
+print("=" * 60)
+print(f"Elementos: {poblacion}")
+print(f"Tamaño N = {N}")
+print(f"Media μ = {media_pob:.2f}")
+print(f"Varianza σ² = {var_pob:.2f}\n")
+
+# -------------------------------
+# 3. UNA MUESTRA CONCRETA (con reemplazo)
+# -------------------------------
+indices = np.random.choice(N, size=n_muestra, replace=True)
+muestra = poblacion[indices]
+
+media_muestral = np.mean(muestra)
+var_muestral = np.var(muestra, ddof=1)      # s² (insesgada)
+ee_estimado = np.sqrt(var_muestral / n_muestra)
+
+print("=" * 60)
+print("MUESTRA ALEATORIA CON REEMPLAZO (n = 5)")
+print("=" * 60)
+print(f"Índices elegidos (0-index): {indices}")
+print(f"Calificaciones obtenidas: {muestra}")
+print(f"¿Hay repeticiones? {'SÍ' if len(muestra) != len(np.unique(muestra)) else 'NO'}")
+print(f"Media muestral x̄ = {media_muestral:.2f}")
+print(f"Varianza muestral s² = {var_muestral:.2f}")
+print(f"Error estándar estimado = {ee_estimado:.4f}")
+print(f"Diferencia x̄ - μ = {media_muestral - media_pob:.2f}\n")
+
+# -------------------------------
+# 4. SIMULACIÓN DE 1000 MUESTRAS
+# -------------------------------
+n_sim = 1000
+medias_sim = []
+
+for _ in range(n_sim):
+    muestra_sim = np.random.choice(poblacion, size=n_muestra, replace=True)
+    medias_sim.append(np.mean(muestra_sim))
+
+media_prom_sim = np.mean(medias_sim)
+var_medias_sim = np.var(medias_sim, ddof=1)    # varianza empírica de las medias
+
+# Valores teóricos según la fórmula del muestreo con reemplazo
+var_teorica_media = var_pob / n_muestra
+ee_teorico = np.sqrt(var_teorica_media)
+
+print("=" * 60)
+print("SIMULACIÓN (1000 muestras de tamaño 5 c/u)")
+print("=" * 60)
+print(f"Promedio de las {n_sim} medias muestrales = {media_prom_sim:.4f}")
+print(f"Sesgo estimado (promedio - μ) = {media_prom_sim - media_pob:.4f}")
+print("\nComparación de varianzas del estimador:")
+print(f"   Varianza teórica de x̄ (σ²/n) = {var_teorica_media:.4f}")
+print(f"   Varianza empírica (simulada)  = {var_medias_sim:.4f}")
+print(f"   Error estándar teórico = {ee_teorico:.4f}")
+print(f"   Error estándar estimado desde la muestra = {ee_estimado:.4f}\n")
+
+# -------------------------------
+# 5. TABLA RESUMEN (para el trabajo)
+# -------------------------------
+tabla = pd.DataFrame({
+    "Estadístico": ["μ (media poblacional)", "x̄ (media muestral)", 
+                    "s² (varianza muestral)", "EE estimado (s/√n)",
+                    "Promedio de x̄ (simulación)", "Sesgo (simulación)",
+                    "Var teórica de x̄ (σ²/n)", "Var empírica de x̄"],
+    "Valor": [f"{media_pob:.2f}", f"{media_muestral:.2f}", 
+              f"{var_muestral:.2f}", f"{ee_estimado:.4f}",
+              f"{media_prom_sim:.4f}", f"{media_prom_sim - media_pob:.4f}",
+              f"{var_teorica_media:.4f}", f"{var_medias_sim:.4f}"]
+})
+print("=" * 60)
+print("TABLA RESUMEN DE RESULTADOS")
+print("=" * 60)
+print(tabla.to_string(index=False))
+print("\n")
+
+# -------------------------------
+# 6. GRÁFICO 1: HISTOGRAMA DE LAS MEDIAS SIMULADAS
+# -------------------------------
+plt.figure(figsize=(10, 6))
+# Histograma de frecuencias (normalizado)
+n_bins = 20
+counts, bins, patches = plt.hist(medias_sim, bins=n_bins, density=True, 
+                                 alpha=0.7, edgecolor='black', 
+                                 color='steelblue', label='Medias muestrales simuladas')
+
+# Superponer la curva normal teórica (con media poblacional y varianza teórica)
+x_vals = np.linspace(min(medias_sim), max(medias_sim), 200)
+y_norm = norm.pdf(x_vals, media_pob, np.sqrt(var_teorica_media))
+plt.plot(x_vals, y_norm, 'r--', linewidth=2, 
+         label=f'Normal teórica (μ={media_pob}, σ/√n={ee_teorico:.2f})')
+
+# Líneas verticales
+plt.axvline(media_pob, color='red', linestyle='--', linewidth=2.5, 
+            label=f'Media poblacional μ = {media_pob}')
+plt.axvline(media_muestral, color='blue', linestyle='-', linewidth=2, 
+            label=f'Media muestral (una muestra) = {media_muestral:.2f}')
+
+plt.title('Distribución de la media muestral (1000 muestras con reemplazo)', fontsize=14)
+plt.xlabel('Valor de la media muestral', fontsize=12)
+plt.ylabel('Densidad', fontsize=12)
+plt.legend(loc='upper right')
+plt.grid(True, alpha=0.3)
+
+# Guardar la figura (para incluir en el informe LaTeX)
+plt.savefig('histograma_bootstrap.png', dpi=300, bbox_inches='tight')
+print("✅ Gráfico guardado como 'histograma_bootstrap.png'")
+plt.show()
+
+# -------------------------------
+# 7. GRÁFICO 2: DIAGRAMA DE LA PRIMERA MUESTRA (opcional)
+# -------------------------------
+plt.figure(figsize=(8, 4))
+plt.stem(range(1, n_muestra+1), muestra, basefmt=" ", linefmt='b-', markerfmt='bo')
+plt.axhline(media_pob, color='red', linestyle='--', label=f'μ = {media_pob}')
+plt.axhline(media_muestral, color='blue', linestyle='-', label=f'x̄ = {media_muestral:.2f}')
+plt.title('Primera muestra con reemplazo', fontsize=14)
+plt.xlabel('Orden de extracción')
+plt.ylabel('Calificación')
+plt.xticks(range(1, n_muestra+1))
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.savefig('simulacion_bootstrap.png', dpi=300, bbox_inches='tight')
+print("✅ Gráfico guardado como 'simulacion_bootstrap.png'")
+plt.show()
+
+print("\n✨ Simulación completada. Los resultados son completamente reproducibles.")
